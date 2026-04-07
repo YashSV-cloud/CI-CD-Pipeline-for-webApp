@@ -9,7 +9,7 @@ pipeline {
 
         stage('Clone Code') {
             steps {
-                git 'https://github.com/YashSV-cloud/CI-CD-Pipeline-for-a-Web-Application.git'
+                git 'https://github.com/YashSV-cloud/CI-CD-Pipeline-for-webApp.git'
             }
         }
 
