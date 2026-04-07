@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DOCKER_IMAGE = "yash6163/web-cicd"
+        DOCKER_IMAGE = "yash6163/ci-cd-demo"
     }
 
     stages {
@@ -23,35 +23,40 @@ pipeline {
 
         stage('Run Tests') {
             steps {
-                dir('app') {
-                    sh 'node server.js &'
-                    sleep 5
-                    sh 'npm test'
-                }
+                sh 'node test/test.js'
             }
         }
 
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t web-cicd .'
+                sh 'docker build -t $DOCKER_IMAGE .'
             }
         }
 
-        stage('Push to DockerHub') {
+        stage('Login to Docker Hub') {
             steps {
-                withCredentials([string(credentialsId: 'dckr_pat_ZgRSesI1XXsBBcRZLcGTrnGs2Xo', variable: 'PASS')]) {
-                    sh 'docker login -u yash6163 -p dckr_pat_ZgRSesI1XXsBBcRZLcGTrnGs2Xo'
-                    sh 'docker push web-cicd'
+                withCredentials([usernamePassword(
+                    credentialsId: 'docker-hub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
                 }
             }
         }
 
-        stage('Deploy to EC2') {
+        stage('Push Image') {
+            steps {
+                sh 'docker push $DOCKER_IMAGE'
+            }
+        }
+
+        stage('Deploy') {
             steps {
                 sh '''
                 docker stop ci-cd-container || true
                 docker rm ci-cd-container || true
-                docker run -d -p 3000:3000 --name ci-cd-container web-cicd
+                docker run -d -p 3000:3000 --name ci-cd-container $DOCKER_IMAGE
                 '''
             }
         }
