@@ -9,7 +9,7 @@ pipeline {
 
         stage('Clone Code') {
             steps {
-                git 'https://github.com/YashSV-cloud/CI-CD-Pipeline-for-webApp.git'
+                git branch: 'main', url: 'https://github.com/YashSV-cloud/CI-CD-Pipeline-for-webApp.git'
             }
         }
 
@@ -23,42 +23,50 @@ pipeline {
 
         stage('Run Tests') {
             steps {
-                sh 'node test/test.js'
+                dir('app') {
+                    sh 'npm test'
+                }
             }
         }
 
         stage('Build Docker Image') {
             steps {
-                sh 'docker build -t $DOCKER_IMAGE .'
+                sh 'docker build -t $DOCKER_IMAGE:latest .'
             }
         }
 
-        stage('Login to Docker Hub') {
+        stage('Push to DockerHub') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'docker-hub-creds',
+                    credentialsId: 'docker-creds',
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_PASS'
                 )]) {
-                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    sh '''
+                    echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
+                    docker push $DOCKER_IMAGE:latest
+                    '''
                 }
             }
         }
 
-        stage('Push Image') {
-            steps {
-                sh 'docker push $DOCKER_IMAGE'
-            }
-        }
-
-        stage('Deploy') {
+        stage('Deploy Container') {
             steps {
                 sh '''
                 docker stop ci-cd-container || true
                 docker rm ci-cd-container || true
-                docker run -d -p 3000:3000 --name ci-cd-container $DOCKER_IMAGE
+                docker run -d -p 3000:3000 --name ci-cd-container $DOCKER_IMAGE:latest
                 '''
             }
+        }
+    }
+
+    post {
+        success {
+            echo '✅ Pipeline executed successfully!'
+        }
+        failure {
+            echo '❌ Pipeline failed. Check logs.'
         }
     }
 }
